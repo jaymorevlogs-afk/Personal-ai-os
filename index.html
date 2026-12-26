@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mr. Jay’s Command Center</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--ink:#14233b;--mute:#566580;--line:#cfd8e4;--accent:#1f5fbf;--focus:#f2b705}
+@media(prefers-color-scheme:dark){:root{--bg:#101a2b;--card:#18263d;--ink:#eaf0f8;--mute:#a6b4ca;--line:#2e4060;--accent:#7fb0ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 16px}
+h1{font-size:2rem;margin:0}
+h2{font-size:1.15rem;margin:32px 0 8px}
+p{color:var(--mute);margin:4px 0}
+input,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+:focus-visible{outline:3px solid var(--focus)}
+form{display:flex;gap:8px}
+form input{flex:1;min-width:0}
+button{cursor:pointer;color:var(--accent)}
+ul{list-style:none;padding:0}
+li{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+li span{flex:1;overflow-wrap:anywhere}
+li.done span{text-decoration:line-through;color:var(--mute)}
+li input{width:22px;height:22px}
+#top input,textarea{width:100%;margin-bottom:8px}
+#top input{border-left:6px solid var(--focus)}
+#msg{min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+<h1>Good day, Mr. Jay</h1>
+<p id="date"></p>
+<p id="msg" role="status"></p>
+
+<h2>Today’s top 3</h2>
+<div id="top">
+<input data-i="0" aria-label="Priority 1" placeholder="The one thing that matters most">
+<input data-i="1" aria-label="Priority 2" placeholder="Second priority">
+<input data-i="2" aria-label="Priority 3" placeholder="Third priority">
+</div>
+
+<h2>Tasks</h2>
+<form id="add"><input id="new" aria-label="New task" placeholder="Add a task"><button>Add task</button></form>
+<ul id="list"></ul>
+
+<h2>Notes</h2>
+<textarea id="notes" rows="6" aria-label="Notes" placeholder="Ideas, study points, video topics"></textarea>
+<button id="backup">Copy backup</button>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const say=t=>$('#msg').textContent=t;
+let data={top:['','',''],tasks:[],notes:''},canSave=true;
+try{const s=localStorage.getItem('jay-os');if(s)data={...data,...JSON.parse(s)}}
+catch(e){canSave=false;say('Saved data could not be read. Changes will not be saved.')}
+function save(){
+  if(!canSave)return;
+  try{localStorage.setItem('jay-os',JSON.stringify(data))}
+  catch(e){say('Could not save. Copy a backup now.')}
+}
+function draw(){
+  const ul=$('#list');ul.textContent='';
+  if(!data.tasks.length){ul.innerHTML='<li><span>No tasks yet. Add your first one above.</span></li>';return}
+  data.tasks.forEach((t,i)=>{
+    const li=document.createElement('li'),box=document.createElement('input'),text=document.createElement('span'),del=document.createElement('button');
+    li.className=t.done?'done':'';
+    box.type='checkbox';box.checked=t.done;box.setAttribute('aria-label','Done: '+t.text);
+    box.onchange=()=>{t.done=box.checked;save();draw()};
+    text.textContent=t.text;
+    del.textContent='Delete';del.onclick=()=>{data.tasks.splice(i,1);save();draw()};
+    li.append(box,text,del);ul.append(li);
+  });
+}
+$('#date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+document.querySelectorAll('#top input').forEach(el=>{
+  el.value=data.top[el.dataset.i];
+  el.oninput=()=>{data.top[el.dataset.i]=el.value;save()};
+});
+$('#notes').value=data.notes;
+$('#notes').oninput=e=>{data.notes=e.target.value;save()};
+$('#add').onsubmit=e=>{
+  e.preventDefault();
+  const text=$('#new').value.trim();if(!text)return;
+  data.tasks.push({text,done:false});$('#new').value='';save();draw();
+};
+$('#backup').onclick=()=>navigator.clipboard.writeText(JSON.stringify(data))
+  .then(()=>say('Backup copied. Paste it into a note to keep it.'),()=>say('Copy failed. Open the page from its web address and try again.'));
+draw();
+</script>
+</body>
+</html>
